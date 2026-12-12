@@ -1,1 +1,39 @@
-
+name: Build Jim OS
+on: workflow_dispatch
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    container:
+      image: debian:trixie
+      options: --privileged
+    steps:
+      - name: Build ISO
+        run: |
+          cat > build.sh <<'SCRIPT'
+          #!/bin/sh
+          # Build Jim OS. Run on Debian 13: sudo sh build-jimos.sh
+          set -e
+          apt-get update
+          apt-get install -y live-build
+          mkdir -p jimos && cd jimos
+          lb config --distribution trixie --binary-images iso-hybrid \
+            --iso-volume "JIMOS" --iso-application "Jim OS" \
+            --bootappend-live "boot=live components hostname=jimos username=jim"
+          mkdir -p config/package-lists
+          cat > config/package-lists/jimos.list.chroot <<LIST
+          task-xfce-desktop
+          firefox-esr
+          thunar
+          xfce4-terminal
+          mousepad
+          network-manager-gnome
+          LIST
+          lb build
+          mv live-image-*.hybrid.iso ../jimos.iso
+          echo "Done: jimos.iso"
+          SCRIPT
+          sh build.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: jimos
+          path: jimos.iso
